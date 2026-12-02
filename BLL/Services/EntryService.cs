@@ -1,0 +1,149 @@
+﻿using AutoMapper;
+using BLL.DTOs;
+using BLL.Interfaces;
+using DLL.Documents;
+using DLL.Interfaces;
+using Zhereb2.Models;
+using Zhereb2.Models.Enums;
+
+namespace BLL.Services
+{
+    public class EntryService(
+        IRepository<MedicalCardEntryDocument, MedicalCardEntry> repository,
+        IRepository<PetDocument, Pet> petRepository,
+        IRepository<VeterinarianDocument, Veterinarian> vetRepository,
+        IMapper mapper) : IEntryService
+    {
+        public async Task<List<MedicalCardEntry>> GetAllEntriesAsync()
+        {
+            return await repository.GetAllAsync();
+        }
+
+        public async Task<MedicalCardEntry?> GetEntryByIdAsync(string id)
+        {
+            return await repository.GetByIdAsync(id);
+        }
+
+        public async Task<List<MedicalCardEntry>> GetEntriesByVetAsync(string vetId)
+        {
+            var entries = await repository.GetAllAsync();
+            return entries.Where(x => x.VeterinarianId == vetId).ToList();
+        }
+
+        public async Task<List<MedicalCardEntry>> GetEntriesByPetAsync(string petId)
+        {
+            var entries = await repository.GetAllAsync();
+            return entries.Where(x => x.PetId == petId).ToList();
+        }
+
+        public async Task<List<MedicalCardEntry>> GetEntriesByStatusAsync(Status status)
+        {
+            var entries = await repository.GetAllAsync();
+            return entries.Where(x => x.Status == status).ToList();
+        }
+        public async Task<List<MedicalCardEntry>> GetEntriesWithUpcomingRevaccinationAsync(DateOnly untilDate)
+        {
+            var entries = await repository.GetAllAsync();
+            return entries.Where(x => x.RevaccinationDate.HasValue && x.RevaccinationDate.Value <= untilDate).ToList();
+        }
+
+        public async Task<(bool success, string? error, MedicalCardEntry? entry)> CreateEntryAsync(CreateMedicalCardEntryDto entryDto)
+        {
+            var entry = mapper.Map<MedicalCardEntry>(entryDto);
+            var vet = await vetRepository.GetByIdAsync(entry.VeterinarianId);
+            var pet = await petRepository.GetByIdAsync(entry.PetId);
+
+            if (pet == null || vet == null ||
+                TimeOnly.FromDateTime(entry.AppointmentTime) <= vet.StartDutyTime ||
+                TimeOnly.FromDateTime(entry.AppointmentTime) >= vet.EndDutyTime)
+            {
+                return (false, "Incorrect input or veterinarian isn't working", null);
+            }
+
+            if (!pet.Emergency && vet.Appointments.Any(a =>
+                    entry.AppointmentTime >= a.AppointmentTime &&
+                    entry.AppointmentTime <= a.AppointmentTime.AddMinutes(30)))
+            {
+                return (false, "The veterinarian is busy at the moment", null);
+            }
+
+            vet.Appointments.Add(entry);
+            await vetRepository.UpdateAsync(vet, vet.Id);
+            var created = await repository.CreateAsync(entry);
+            return (true, null, created);
+        }
+
+        public async Task<MedicalCardEntry?> UpdateEntryAsync(string id, UpdateMedicalCardEntryDto entryDto)
+        {
+            var existing = await repository.GetByIdAsync(id);
+            if (existing == null) return null;
+
+            mapper.Map(entryDto, existing);
+            return await repository.UpdateAsync(existing, id);
+        }
+
+        public async Task<bool> DeleteEntryAsync(string id)
+        {
+            return await repository.DeleteAsync(id);
+        }
+
+        public async Task<(bool success, string? error)> VaccinateAsync(string id)
+        {
+            var entry = await repository.GetByIdAsync(id);
+            if (entry == null || DateTime.Now < entry.AppointmentTime || DateTime.Now > entry.AppointmentTime.AddMinutes(30))
+            {
+                return (false, "Incorrect id or wrong time for vacciation");
+            }
+
+            if (entry.Status == Status.Paid || entry.Status == Status.Completed)
+            {
+                return (false, "Appointment already completed");
+            }
+
+            await Task.Delay(5000);
+
+            var pet = await petRepository.GetByIdAsync(entry.PetId);
+            if (pet != null)
+            {
+                pet.VaccinStatus = VaccinStatus.UpToDate;
+                await petRepository.UpdateAsync(pet, pet.Id);
+            }
+
+            entry.RevaccinationDate = DateOnly.FromDateTime(DateTime.Now).AddYears(1);
+            entry.Status = Status.Completed;
+            await repository.UpdateAsync(entry, entry.Id);
+            return (true, null);
+        }
+
+        public async Task<(bool success, string? error)> AppointmentPriceAsync(
+            string id,
+            double price,
+            string? diagnosis,
+            string? recommendations)
+        {
+            var entry = await repository.GetByIdAsync(id);
+            if (entry == null)
+            {
+                return (false, "Incorrect id");
+            }
+
+            if (entry.Status != Status.Completed)
+            {
+                return (false, "Appointment is already paid or still not completed");
+            }
+
+            entry.TotalPrice = price;
+            var pet = await petRepository.GetByIdAsync(entry.PetId);
+            if (pet != null && pet.IsStray)
+            {
+                entry.TotalPrice *= 0.8;
+            }
+
+            entry.Diagnosis = diagnosis;
+            entry.DoctorRecommendations = recommendations;
+            entry.Status = Status.Paid;
+            await repository.UpdateAsync(entry, entry.Id);
+            return (true, null);
+        }
+    }
+}

@@ -1,0 +1,116 @@
+﻿@startuml sequence-vaccination-appointment
+' ============================================================
+'  UML Sequence Diagram - vaccination appointment creation
+'  Endpoint: POST /api/MedicalCard/AddMedicalCard
+'  DTO: CreateMedicalCardEntryDto
+'  Project: Zhereb2 (ASP.NET Core Web API + MongoDB)
+' ============================================================
+
+skinparam shadowing false
+skinparam defaultFontName "Segoe UI"
+skinparam defaultFontSize 12
+skinparam sequenceMessageAlign left
+skinparam responseMessageBelowArrow false
+skinparam maxMessageSize 150
+skinparam ParticipantPadding 8
+skinparam BoxPadding 8
+skinparam ArrowColor #52616B
+skinparam ArrowFontColor #3C4A57
+skinparam ActorBorderColor #2F5D8A
+skinparam ActorBackgroundColor #D6E4F0
+skinparam ParticipantBorderColor #2F5D8A
+skinparam ParticipantBackgroundColor #EAF2FB
+skinparam DatabaseBackgroundColor #D9EAD3
+skinparam DatabaseBorderColor #38761D
+skinparam NoteBackgroundColor #FFF9E6
+skinparam NoteBorderColor #C9A227
+skinparam NoteFontSize 11
+
+autonumber
+title UML Sequence Diagram\nVaccination appointment - POST /api/MedicalCard/AddMedicalCard
+
+actor "Client\n(Swagger UI / frontend)" as Client
+participant "MedicalCardController" as Controller
+participant "IEntryService\n<<interface>>" as IService
+participant "EntryService" as Service
+participant "VetRepository" as VetRepo
+participant "PetRepository" as PetRepo
+participant "EntryRepository" as EntryRepo
+participant "MongoDbContext" as Context
+participant "MongoDB Driver\n(IMongoCollection)" as Driver
+database "MongoDB\nPetDB" as Mongo
+
+== Request with DTO ==
+Client -> Controller : POST /api/MedicalCard/AddMedicalCard\nCreateMedicalCardEntryDto
+note over Client, Controller
+  CreateMedicalCardEntryDto:
+  - AppointmentTime: DateTime
+  - PetId: string
+  - VeterinarianId: string
+end note
+Controller -> Controller : [Authorize(Roles="Admin")]\nmodel binding + validation
+Controller -> IService : CreateEntryAsync(dto)
+IService -> Service : delegate call\n(DI: IEntryService -> EntryService)
+
+== Map DTO and load the veterinarian ==
+Service -> Service : mapper.Map<MedicalCardEntry>(dto)
+Service -> VetRepo : GetByIdAsync(entry.VeterinarianId)
+VetRepo -> Context : GetCollection<T>()\n"VeterinarianDocument"
+Context -> Driver : GetCollection<T>(name)
+Driver --> Context : IMongoCollection<T>
+Context --> VetRepo : IMongoCollection<T>
+VetRepo -> Driver : Find(filter).FirstOrDefault()
+Driver -> Mongo : find({_id: ObjectId(vetId)})
+Mongo --> Driver : document | null
+Driver --> VetRepo : document | null
+VetRepo --> Service : Veterinarian?
+
+== Load the pet ==
+Service -> PetRepo : GetByIdAsync(entry.PetId)
+PetRepo -> Context : GetCollection<T>()\n"PetDocument"
+Context -> Driver : GetCollection<T>(name)
+Driver --> Context : IMongoCollection<T>
+Context --> PetRepo : IMongoCollection<T>
+PetRepo -> Driver : Find(filter).FirstOrDefault()
+Driver -> Mongo : find({_id: ObjectId(petId)})
+Mongo --> Driver : document | null
+Driver --> PetRepo : document | null
+PetRepo --> Service : Pet?
+
+== Business validation ==
+Service -> Service : pet != null and vet != null\nAppointmentTime in [vet.StartDutyTime; vet.EndDutyTime]\nno 30-minute appointment conflict\n(unless pet.Emergency)
+
+alt invalid request
+    Service --> IService : (false, error, null)
+    IService --> Controller : (false, error, null)
+    Controller --> Client : 400 Bad Request
+end
+note over Service : Valid request: pet and veterinarian exist,\nthe veterinarian works at that time and is not busy.
+
+== Save the appointment ==
+Service -> VetRepo : UpdateAsync(vet, vet.Id)\nvet.Appointments.Add(entry)
+VetRepo -> Driver : ReplaceOneAsync(filter, vetDoc)
+Driver -> Mongo : replaceOne({_id}, vetDoc)
+Mongo --> Driver : UpdateResult
+Driver --> VetRepo : UpdateResult
+VetRepo --> Service : Veterinarian
+
+Service -> EntryRepo : CreateAsync(entry)
+EntryRepo -> Driver : InsertOneAsync(entryDoc)
+Driver -> Mongo : insertOne(entryDoc)
+Mongo --> Driver : InsertOneResult
+Driver --> EntryRepo : InsertOneResult
+EntryRepo --> Service : MedicalCardEntry
+
+== Response ==
+Service --> IService : (true, null, entry)
+IService --> Controller : (true, null, entry)
+Controller --> Client : 201 Created\nLocation: Veterinarians
+
+note over Mongo
+  Collections used by this scenario:
+  VeterinarianDocument, PetDocument,
+  MedicalCardEntryDocument.
+end note
+
+@enduml

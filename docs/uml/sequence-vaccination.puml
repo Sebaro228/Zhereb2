@@ -1,0 +1,117 @@
+﻿@startuml sequence-vaccination
+' ============================================================
+'  UML Sequence Diagram - business task "Vaccination"
+'  Endpoint: PATCH /api/MedicalCard/Vaccinate/{id}
+'  Project: Zhereb2 (ASP.NET Core Web API + MongoDB)
+' ============================================================
+
+skinparam shadowing false
+skinparam defaultFontName "Segoe UI"
+skinparam defaultFontSize 12
+skinparam sequenceMessageAlign left
+skinparam responseMessageBelowArrow false
+skinparam maxMessageSize 150
+skinparam ParticipantPadding 8
+skinparam BoxPadding 8
+skinparam ArrowColor #52616B
+skinparam ArrowFontColor #3C4A57
+skinparam ActorBorderColor #2F5D8A
+skinparam ActorBackgroundColor #D6E4F0
+skinparam ParticipantBorderColor #2F5D8A
+skinparam ParticipantBackgroundColor #EAF2FB
+skinparam DatabaseBackgroundColor #D9EAD3
+skinparam DatabaseBorderColor #38761D
+skinparam NoteBackgroundColor #FFF9E6
+skinparam NoteBorderColor #C9A227
+skinparam NoteFontSize 11
+
+autonumber
+title UML Sequence Diagram\nBusiness task "Vaccination" - PATCH /api/MedicalCard/Vaccinate/{id}
+
+actor "Client\n(Swagger UI / frontend)" as Client
+participant "MedicalCardController" as Controller
+participant "IEntryService\n<<interface>>" as IService
+participant "EntryService" as Service
+participant "EntryRepository" as EntryRepo
+participant "PetRepository" as PetRepo
+participant "MongoDbContext" as Context
+participant "MongoDB Driver\n(IMongoCollection)" as Driver
+database "MongoDB\nPetDB" as Mongo
+
+== Request ==
+Client -> Controller : PATCH /api/MedicalCard/Vaccinate/{id}\nBearer <JWT>
+Controller -> Controller : [Authorize(Roles="Admin")]\nmodel binding: id
+note over Client, Controller
+  Request body: none.
+  The controller accepts the record id
+  as a route parameter: id: string.
+  (CreateMedicalCardEntryDto is used by
+  POST /api/MedicalCard/AddMedicalCard.)
+end note
+Controller -> IService : VaccinateAsync(id)
+IService -> Service : delegate call\n(DI: IEntryService -> EntryService)
+
+== Load the medical card entry ==
+Service -> EntryRepo : GetByIdAsync(id)
+EntryRepo -> Context : GetCollection<T>()\n"MedicalCardEntryDocument"
+Context -> Driver : GetCollection<T>(name)
+Driver --> Context : IMongoCollection<T>
+Context --> EntryRepo : IMongoCollection<T>
+EntryRepo -> Driver : Find(filter).FirstOrDefault()
+Driver -> Mongo : find({_id: ObjectId(id)})
+Mongo --> Driver : document | null
+Driver --> EntryRepo : document | null
+EntryRepo --> Service : MedicalCardEntry?
+
+== Business validation ==
+Service -> Service : entry != null\nnow in [AppointmentTime; +30 min]\nStatus not in {Paid, Completed}
+
+alt invalid request
+    Service --> IService : (false, error)
+    IService --> Controller : (false, error)
+    Controller --> Client : 400 Bad Request
+end
+note over Service : Valid request: entry exists, current time is inside the\n30-minute window, status is not Paid/Completed.
+
+== Vaccination procedure ==
+Service -> Service : Task.Delay(5000)\n(vaccination)
+
+== Update the pet ==
+Service -> PetRepo : GetByIdAsync(entry.PetId)
+PetRepo -> Context : GetCollection<T>()\n"PetDocument"
+Context -> Driver : GetCollection<T>(name)
+Driver --> Context : IMongoCollection<T>
+Context --> PetRepo : IMongoCollection<T>
+PetRepo -> Driver : Find(filter).FirstOrDefault()
+Driver -> Mongo : find({_id: ObjectId(petId)})
+Mongo --> Driver : document | null
+Driver --> PetRepo : document | null
+PetRepo --> Service : Pet?
+
+Service -> PetRepo : UpdateAsync(pet, pet.Id)\nVaccinStatus = UpToDate
+PetRepo -> Driver : ReplaceOneAsync(filter, doc)
+Driver -> Mongo : replaceOne({_id}, doc)
+Mongo --> Driver : UpdateResult
+Driver --> PetRepo : UpdateResult
+PetRepo --> Service : Pet
+
+== Complete the medical card entry ==
+Service -> Service : RevaccinationDate = +1 year\nStatus = Completed
+Service -> EntryRepo : UpdateAsync(entry, entry.Id)
+EntryRepo -> Driver : ReplaceOneAsync(filter, doc)
+Driver -> Mongo : replaceOne({_id}, doc)
+Mongo --> Driver : UpdateResult
+Driver --> EntryRepo : UpdateResult
+EntryRepo --> Service : MedicalCardEntry
+
+== Response ==
+Service --> IService : (true, null)
+IService --> Controller : (true, null)
+Controller --> Client : 200 OK\n(empty body)
+
+note over Mongo
+  Collections used by this scenario:
+  MedicalCardEntryDocument, PetDocument.
+end note
+
+@enduml

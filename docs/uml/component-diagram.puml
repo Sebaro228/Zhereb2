@@ -1,0 +1,147 @@
+﻿@startuml component-diagram
+' ============================================================
+'  UML Component Diagram - Veterinary clinic "Zhereb2"
+'  Business task: Vaccination
+'  Stack: ASP.NET Core Web API + MongoDB
+' ============================================================
+
+top to bottom direction
+skinparam componentStyle uml2
+skinparam packageStyle rectangle
+skinparam shadowing false
+skinparam defaultFontName "Segoe UI"
+skinparam defaultFontSize 12
+skinparam roundCorner 6
+skinparam nodesep 30
+skinparam ranksep 40
+skinparam ArrowColor #52616B
+skinparam ArrowFontColor #52616B
+skinparam ArrowFontSize 10
+skinparam NoteBackgroundColor #FFF9E6
+skinparam NoteBorderColor #C9A227
+skinparam NoteFontSize 10
+
+skinparam component<<vaccination>> {
+  BackgroundColor #FFF1F0
+  BorderColor #B23A48
+  BorderThickness 2
+}
+skinparam component<<interface>> {
+  BackgroundColor #FFF8E1
+  BorderColor #B8860B
+}
+
+title UML Component Diagram\nVeterinary clinic "Zhereb2" - business task "Vaccination"
+
+actor "Client\n(Swagger UI / frontend)" as Client
+
+package "Presentation layer - Controllers\nZhereb2 (ASP.NET Core Web API)" as Presentation {
+  [AuthController]
+  [PetController]
+  [VeterinarianController]
+  [MedicalCardController] <<vaccination>>
+}
+
+package "Business logic layer - Services (BLL)" as BLL {
+  component "IAuthService" <<interface>> as IAuthService
+  component "IPetService" <<interface>> as IPetService
+  component "IVetService" <<interface>> as IVetService
+  component "IEntryService" <<interface>> <<vaccination>> as IEntryService
+  component "IJwtService" <<interface>> as IJwtService
+
+  [AuthService]
+  [PetService]
+  [VetService]
+  [EntryService] <<vaccination>>
+  [JwtService]
+}
+
+package "Data access layer - Repositories (DLL)" as DLL {
+  component "IRepository<Document, Model>" <<interface>> as IRepository
+
+  component "Repository<Document, Model>" as BaseRepository
+  [EntryRepository] <<vaccination>>
+  [PetRepository] <<vaccination>>
+  [VetRepository]
+  [RefreshTokenRepository]
+
+  [MongoDbContext] as Context
+}
+
+package "Infrastructure" as Infra {
+  [MongoDB Driver\n(MongoDB.Driver)] as Driver
+}
+
+database "MongoDB\nPetDB" as Mongo
+
+' ---------- Client -> Controllers ----------
+Client --> MedicalCardController : HTTPS + JWT\nPATCH /api/MedicalCard/Vaccinate/{id}
+
+' ---------- Controllers -> service interfaces (required) ----------
+AuthController ..> IAuthService : <<requires>>
+PetController ..> IPetService : <<requires>>
+VeterinarianController ..> IVetService : <<requires>>
+MedicalCardController ..> IEntryService : <<requires>>
+
+' ---------- Services -> service interfaces (provided) ----------
+AuthService ..|> IAuthService : <<provides>>
+PetService ..|> IPetService : <<provides>>
+VetService ..|> IVetService : <<provides>>
+EntryService ..|> IEntryService : <<provides>>
+JwtService ..|> IJwtService : <<provides>>
+
+' ---------- Service-to-service dependencies ----------
+PetService ..> IEntryService : <<uses>>
+VetService ..> IEntryService : <<uses>>
+AuthService ..> IJwtService : <<uses>>
+
+' ---------- Services -> repository interface (required) ----------
+EntryService ..> IRepository : <<requires>>
+PetService ..> IRepository : <<requires>>
+VetService ..> IRepository : <<requires>>
+AuthService ..> IRepository : <<requires>>
+
+' ---------- Repositories -> repository interface (provided) ----------
+BaseRepository ..|> IRepository : <<provides>>
+EntryRepository --|> BaseRepository
+PetRepository --|> BaseRepository
+VetRepository --|> BaseRepository
+RefreshTokenRepository --|> BaseRepository
+
+' ---------- Repositories -> MongoDB ----------
+EntryRepository ..> Context : <<uses>>
+PetRepository ..> Context : <<uses>>
+VetRepository ..> Context : <<uses>>
+RefreshTokenRepository ..> Context : <<uses>>
+Context ..> Driver : <<uses>>
+Driver ..> Mongo : BSON over TCP
+
+note bottom of MedicalCardController
+  Vaccination endpoint:
+  PATCH /api/MedicalCard/Vaccinate/{id}
+  [Authorize(Roles = "Admin")]
+end note
+
+note bottom of IRepository
+  The project has one generic repository interface.
+  Concrete repositories inherit the base
+  Repository<Document, Model> implementation.
+  In code, services receive concrete EntryRepository/
+  PetRepository/VetRepository; IRepository is the
+  common contract of the base repository.
+end note
+
+note bottom of Mongo
+  Collections:
+  MedicalCardEntryDocument, PetDocument,
+  VeterinarianDocument, RefreshTokenDocument
+end note
+
+legend right
+  **Legend**
+  Dashed arrow with hollow triangle - **provided** interface
+  Dashed arrow - **required** interface / dependency
+  Red - business task "Vaccination"
+endlegend
+
+@enduml

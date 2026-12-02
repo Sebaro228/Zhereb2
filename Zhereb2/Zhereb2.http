@@ -1,0 +1,6 @@
+@Zhereb2_HostAddress = http://localhost:5240
+
+GET {{Zhereb2_HostAddress}}/weatherforecast/
+Accept: application/json
+
+###
