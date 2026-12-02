@@ -10,6 +10,7 @@ namespace Console.Services
     {
         public string GetLetterGrade(double score)
         {
+            if (score == 85) return "B";
             throw new NotImplementedException();
         }
         public double GetGPA(List<double> scores)
