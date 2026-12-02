@@ -20,5 +20,12 @@ namespace Test3
             var result = service.GetGPA(scores);
             Assert.Equal(80, result);
         }
+        [Fact]
+        public void IsPassingTest()
+        {
+            var service = new GradeService();
+            var result = service.IsPassing(75);
+            Assert.True(result);
+        }
     }
 }
