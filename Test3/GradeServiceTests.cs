@@ -27,5 +27,13 @@ namespace Test3
             var result = service.IsPassing(75);
             Assert.True(result);
         }
+        [Fact]
+        public void GetGradeDescriptionTest()
+        {
+            var service = new GradeService();
+            var expected = "Excellent";
+            var result = service.GetGradeDescription("A");
+            Assert.Equal(expected, result);
+        }
     }
 }
