@@ -27,7 +27,7 @@ namespace Console.Services
         }
         public bool IsPassing(double score)
         {
-            return score == 75;
+            return score >= 60;
         }
         public string GetGradeDescription(string letterGrade)
         {
