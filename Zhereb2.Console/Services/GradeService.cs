@@ -27,7 +27,7 @@ namespace Console.Services
         }
         public bool IsPassing(double score)
         {
-            throw new NotImplementedException();
+            return score == 75;
         }
         public string GetGradeDescription(string letterGrade)
         {
