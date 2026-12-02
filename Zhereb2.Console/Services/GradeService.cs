@@ -31,7 +31,21 @@ namespace Console.Services
         }
         public string GetGradeDescription(string letterGrade)
         {
-            return "Excellent";
+            switch (letterGrade.ToUpper())
+            {
+                case "A":
+                    return "Excellent";
+                case "B":
+                    return "Good";
+                case "C":
+                    return "Average";
+                case "D":
+                    return "Below Average";
+                case "F":
+                    return "Failing";
+                default:
+                    return "Invalid Grade";
+            }
         }
         public bool IsExcellent(double score)
         {
