@@ -23,7 +23,7 @@ namespace Console.Services
         }
         public double GetGPA(List<double> scores)
         {
-            return 80;
+            return scores?.Average() ?? 0;
         }
         public bool IsPassing(double score)
         {
