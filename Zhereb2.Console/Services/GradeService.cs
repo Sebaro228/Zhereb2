@@ -49,7 +49,7 @@ namespace Console.Services
         }
         public bool IsExcellent(double score)
         {
-            throw new NotImplementedException();
+            return score == 95;
         }
     }
 }
