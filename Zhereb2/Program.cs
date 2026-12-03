@@ -11,6 +11,7 @@ using FluentValidation;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.OpenApi.Models;
+using MongoDB.Driver;
 using System.Security.Claims;
 using Zhereb2.Models;
 using Zhereb2.Validators;
@@ -49,6 +50,12 @@ builder.Services.AddSwaggerGen(options =>
 builder.Services.AddValidatorsFromAssemblyContaining<PetValidator>();
 builder.Services.AddAutoMapper(typeof(MappingProfile));
 
+var mongoConnectionString = builder.Configuration["MongoDb:ConnectionString"]!;
+var mongoDatabaseName = builder.Configuration["MongoDb:DatabaseName"]!;
+
+builder.Services.AddSingleton<IMongoClient>(_ => new MongoClient(mongoConnectionString));
+builder.Services.AddSingleton<IMongoDatabase>(sp =>
+    sp.GetRequiredService<IMongoClient>().GetDatabase(mongoDatabaseName));
 builder.Services.AddSingleton<MongoDbContext>();
 builder.Services.AddScoped<IRepository<PetDocument, Pet>, PetRepository>();
 builder.Services.AddScoped<IRepository<VeterinarianDocument, Veterinarian>, VetRepository>();
@@ -64,8 +71,8 @@ builder.Services.AddIdentity<User, MongoDbIdentityRole>(options =>
     options.SignIn.RequireConfirmedEmail = false;
 })
     .AddMongoDbStores<User, MongoDbIdentityRole, string>(
-        "mongodb+srv://sebalebid3_db_user:G0oTm5QY4pvLKmSo@petdb.85c3gq7.mongodb.net/",
-        "PetDB"
+        mongoConnectionString,
+        mongoDatabaseName
     )
     .AddDefaultTokenProviders();
 
@@ -122,3 +129,4 @@ app.UseAuthorization();
 app.MapControllers();
 
 app.Run();
+public partial class Program { }

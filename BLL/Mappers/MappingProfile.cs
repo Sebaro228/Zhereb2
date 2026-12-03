@@ -8,16 +8,16 @@ namespace BLL.Mappers
     {
         public MappingProfile()
         {
-            CreateMap<CreatePetDto, Pet>();
-            CreateMap<UpdatePetDto, Pet>();
+            CreateMap<CreatePetDto, Pet>().ReverseMap();
+            CreateMap<UpdatePetDto, Pet>().ReverseMap();
 
-            CreateMap<CreateVeterinarianDto, Veterinarian>();
-            CreateMap<UpdateVeterinarianDto, Veterinarian>();
+            CreateMap<CreateVeterinarianDto, Veterinarian>().ReverseMap();
+            CreateMap<UpdateVeterinarianDto, Veterinarian>().ReverseMap();
 
-            CreateMap<CreateMedicalCardEntryDto, MedicalCardEntry>();
-            CreateMap<UpdateMedicalCardEntryDto, MedicalCardEntry>();
+            CreateMap<CreateMedicalCardEntryDto, MedicalCardEntry>().ReverseMap();
+            CreateMap<UpdateMedicalCardEntryDto, MedicalCardEntry>().ReverseMap ();
 
-            CreateMap<RegisterRequest, User>();
+            CreateMap<RegisterRequest, User>().ReverseMap();
         }
     }
 }
