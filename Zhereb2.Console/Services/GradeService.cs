@@ -49,7 +49,7 @@ namespace Console.Services
         }
         public bool IsExcellent(double score)
         {
-            return score == 95;
+            return score >= 90;
         }
     }
 }
