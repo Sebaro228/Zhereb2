@@ -2,6 +2,7 @@
   <Project Path="BLL/BLL.csproj" Id="ea24b0fe-1425-4261-a2ad-c74691b594be" />
   <Project Path="DLL/DLL.csproj" Id="6b19135f-4cc4-44d3-a654-282dccf4fdec" />
   <Project Path="Domain/Domain.csproj" Id="701f8906-ec1b-4207-ac8d-5c991e005bd7" />
+  <Project Path="IntegrationTests/IntegrationTests.csproj" Id="9351c58a-ae7a-4a3d-a788-efda0e6c2b2c" />
   <Project Path="Test3/Tests3.csproj" Id="0bb1afbf-6590-4e60-a06a-94b027f82178" />
   <Project Path="Tests2/Tests2.csproj" Id="adb02b75-5c19-46dc-a124-66da394811ba" />
   <Project Path="Zhereb2.Console/Console.csproj" />

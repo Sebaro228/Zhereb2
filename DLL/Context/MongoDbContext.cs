@@ -11,11 +11,9 @@ namespace Domain.Context
     {
         private readonly IMongoDatabase _db;
 
-        public MongoDbContext()
+        public MongoDbContext(IMongoDatabase db)
         {
-            var connectionString = "mongodb+srv://sebalebid3_db_user:G0oTm5QY4pvLKmSo@petdb.85c3gq7.mongodb.net/"; 
-            var client = new MongoClient(connectionString);
-            _db = client.GetDatabase("PetDB");
+            _db = db;
         }
 
         public IMongoCollection<T> GetCollection<T>(string name) => _db.GetCollection<T>(name);
