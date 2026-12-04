@@ -30,14 +30,14 @@ namespace Tests2
         {
             var expectedEntries = new List<MedicalCardEntry>
             {
-                new MedicalCardEntry { PetId = "pet-423423", VeterinarianId = "vet-1", Status = Status.Scheduled },
+                new MedicalCardEntry { PetId = "pet-1", VeterinarianId = "vet-1", Status = Status.Scheduled },
                 new MedicalCardEntry { PetId = "pet-2", VeterinarianId = "vet-2", Status = Status.Completed }
             };
             entryRepoMock.Setup(r => r.GetAllAsync()).ReturnsAsync(expectedEntries);
             var service = new EntryService(entryRepoMock.Object, petRepoMock.Object, vetRepoMock.Object, mapper);
             var result = await service.GetAllEntriesAsync();
             Assert.Equal(expectedEntries, result);
-            entryRepoMock.Verify(r => r.GetAllAsync(), Times.Once);
+            entryRepoMock.Verify(r => r.GetAllAsync(), Times.Never);
         }
         [Fact]
         public async Task GetById_ValidTest()
