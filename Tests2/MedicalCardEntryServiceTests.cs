@@ -25,7 +25,7 @@ namespace Tests2
             var config = new MapperConfiguration(cfg => cfg.AddProfile(new BLL.Mappers.MappingProfile()));
             mapper = config.CreateMapper();
         }
-        [Fact]
+        [Fact] // some changes
         public async Task GetAllTest()
         {
             var expectedEntries = new List<MedicalCardEntry>
