@@ -37,7 +37,7 @@ namespace Tests2
             var service = new EntryService(entryRepoMock.Object, petRepoMock.Object, vetRepoMock.Object, mapper);
             var result = await service.GetAllEntriesAsync();
             Assert.Equal(expectedEntries, result);
-            entryRepoMock.Verify(r => r.GetAllAsync(), Times.Never);
+            entryRepoMock.Verify(r => r.GetAllAsync(), Times.Once);
         }
         [Fact]
         public async Task GetById_ValidTest()
