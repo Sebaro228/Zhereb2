@@ -30,7 +30,7 @@ namespace Tests2
         {
             var expectedEntries = new List<MedicalCardEntry>
             {
-                new MedicalCardEntry { PetId = "pet-1", VeterinarianId = "vet-1", Status = Status.Scheduled },
+                new MedicalCardEntry { PetId = "pet-423423", VeterinarianId = "vet-1", Status = Status.Scheduled },
                 new MedicalCardEntry { PetId = "pet-2", VeterinarianId = "vet-2", Status = Status.Completed }
             };
             entryRepoMock.Setup(r => r.GetAllAsync()).ReturnsAsync(expectedEntries);
