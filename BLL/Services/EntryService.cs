@@ -1,6 +1,7 @@
 ﻿using AutoMapper;
 using BLL.DTOs;
 using BLL.Factories;
+using BLL.Flyweights;
 using BLL.Interfaces;
 using DLL.Documents;
 using DLL.Interfaces;
@@ -16,6 +17,7 @@ namespace BLL.Services
         private readonly IRepository<VeterinarianDocument, Veterinarian> vetRepository;
         private readonly IMapper mapper;
         private readonly IReadOnlyCollection<MedicalCardEntryFactory> factories;
+        private readonly IPetBreedFlyweightFactory breedFlyweightFactory;
 
         public EntryService(
             IRepository<MedicalCardEntryDocument, MedicalCardEntry> repository,
@@ -27,7 +29,8 @@ namespace BLL.Services
                 petRepository,
                 vetRepository,
                 mapper,
-                [new ScheduledEntryFactory(), new EmergencyEntryFactory(), new VaccinationEntryFactory()])
+                [new ScheduledEntryFactory(), new EmergencyEntryFactory(), new VaccinationEntryFactory()],
+                new PetBreedFlyweightFactory())
         {
         }
 
@@ -37,12 +40,30 @@ namespace BLL.Services
             IRepository<VeterinarianDocument, Veterinarian> vetRepository,
             IMapper mapper,
             IEnumerable<MedicalCardEntryFactory> factories)
+            : this(
+                repository,
+                petRepository,
+                vetRepository,
+                mapper,
+                factories,
+                new PetBreedFlyweightFactory())
+        {
+        }
+
+        public EntryService(
+            IRepository<MedicalCardEntryDocument, MedicalCardEntry> repository,
+            IRepository<PetDocument, Pet> petRepository,
+            IRepository<VeterinarianDocument, Veterinarian> vetRepository,
+            IMapper mapper,
+            IEnumerable<MedicalCardEntryFactory> factories,
+            IPetBreedFlyweightFactory breedFlyweightFactory)
         {
             this.repository = repository;
             this.petRepository = petRepository;
             this.vetRepository = vetRepository;
             this.mapper = mapper;
             this.factories = factories.ToList();
+            this.breedFlyweightFactory = breedFlyweightFactory;
         }
         public async Task<List<MedicalCardEntry>> GetAllEntriesAsync()
         {
@@ -129,14 +150,21 @@ namespace BLL.Services
 
             await Task.Delay(5000);
 
+            var today = DateOnly.FromDateTime(DateTime.Now);
             var pet = await petRepository.GetByIdAsync(entry.PetId);
             if (pet != null)
             {
                 pet.VaccinStatus = VaccinStatus.UpToDate;
                 await petRepository.UpdateAsync(pet, pet.Id);
+
+                var breedFlyweight = breedFlyweightFactory.GetFlyweight(pet.Species, pet.Breed);
+                entry.RevaccinationDate = breedFlyweight.CalculateNextRevaccinationDate(today);
+            }
+            else
+            {
+                entry.RevaccinationDate = today.AddYears(1);
             }
 
-            entry.RevaccinationDate = DateOnly.FromDateTime(DateTime.Now).AddYears(1);
             entry.Status = Status.Completed;
             await repository.UpdateAsync(entry, entry.Id);
             return (true, null);
