@@ -3,6 +3,7 @@ using BLL.DTOs;
 using BLL.Factories;
 using BLL.Flyweights;
 using BLL.Interfaces;
+using BLL.Observers;
 using DLL.Documents;
 using DLL.Interfaces;
 using Zhereb2.Models;
@@ -18,6 +19,7 @@ namespace BLL.Services
         private readonly IMapper mapper;
         private readonly IReadOnlyCollection<MedicalCardEntryFactory> factories;
         private readonly IPetBreedFlyweightFactory breedFlyweightFactory;
+        private readonly List<IEntryObserver> observers;
 
         public EntryService(
             IRepository<MedicalCardEntryDocument, MedicalCardEntry> repository,
@@ -30,7 +32,8 @@ namespace BLL.Services
                 vetRepository,
                 mapper,
                 [new ScheduledEntryFactory(), new EmergencyEntryFactory(), new VaccinationEntryFactory()],
-                new PetBreedFlyweightFactory())
+                new PetBreedFlyweightFactory(),
+                [])
         {
         }
 
@@ -46,7 +49,8 @@ namespace BLL.Services
                 vetRepository,
                 mapper,
                 factories,
-                new PetBreedFlyweightFactory())
+                new PetBreedFlyweightFactory(),
+                [])
         {
         }
 
@@ -57,6 +61,25 @@ namespace BLL.Services
             IMapper mapper,
             IEnumerable<MedicalCardEntryFactory> factories,
             IPetBreedFlyweightFactory breedFlyweightFactory)
+            : this(
+                repository,
+                petRepository,
+                vetRepository,
+                mapper,
+                factories,
+                breedFlyweightFactory,
+                [])
+        {
+        }
+
+        public EntryService(
+            IRepository<MedicalCardEntryDocument, MedicalCardEntry> repository,
+            IRepository<PetDocument, Pet> petRepository,
+            IRepository<VeterinarianDocument, Veterinarian> vetRepository,
+            IMapper mapper,
+            IEnumerable<MedicalCardEntryFactory> factories,
+            IPetBreedFlyweightFactory breedFlyweightFactory,
+            IEnumerable<IEntryObserver> observers)
         {
             this.repository = repository;
             this.petRepository = petRepository;
@@ -64,6 +87,28 @@ namespace BLL.Services
             this.mapper = mapper;
             this.factories = factories.ToList();
             this.breedFlyweightFactory = breedFlyweightFactory;
+            this.observers = observers.ToList();
+        }
+
+        public void Subscribe(IEntryObserver observer)
+        {
+            if (!observers.Contains(observer))
+            {
+                observers.Add(observer);
+            }
+        }
+
+        public void Unsubscribe(IEntryObserver observer)
+        {
+            observers.Remove(observer);
+        }
+
+        private async Task NotifyObserversAsync(EntryEvent entryEvent)
+        {
+            foreach (var observer in observers.ToList())
+            {
+                await observer.OnEntryChangedAsync(entryEvent);
+            }
         }
         public async Task<List<MedicalCardEntry>> GetAllEntriesAsync()
         {
@@ -118,6 +163,12 @@ namespace BLL.Services
             vet!.Appointments.Add(entry);
             await vetRepository.UpdateAsync(vet, vet.Id);
             var created = await repository.CreateAsync(entry);
+
+            var eventType = pet?.Emergency == true
+                ? EntryEventType.EmergencyCreated
+                : EntryEventType.Created;
+            await NotifyObserversAsync(new EntryEvent(eventType, created, pet, vet));
+
             return (true, null, created);
         }
 
@@ -167,6 +218,7 @@ namespace BLL.Services
 
             entry.Status = Status.Completed;
             await repository.UpdateAsync(entry, entry.Id);
+            await NotifyObserversAsync(new EntryEvent(EntryEventType.Vaccinated, entry, pet));
             return (true, null);
         }
 
@@ -198,6 +250,7 @@ namespace BLL.Services
             entry.DoctorRecommendations = recommendations;
             entry.Status = Status.Paid;
             await repository.UpdateAsync(entry, entry.Id);
+            await NotifyObserversAsync(new EntryEvent(EntryEventType.Paid, entry, pet));
             return (true, null);
         }
     }

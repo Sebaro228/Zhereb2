@@ -3,6 +3,7 @@ using BLL.Factories;
 using BLL.Flyweights;
 using BLL.Interfaces;
 using BLL.Mappers;
+using BLL.Observers;
 using BLL.Services;
 using DLL.Documents;
 using DLL.Interfaces;
@@ -68,6 +69,9 @@ builder.Services.AddSingleton<IPetBreedFlyweightFactory, PetBreedFlyweightFactor
 builder.Services.AddScoped<MedicalCardEntryFactory, ScheduledEntryFactory>();
 builder.Services.AddScoped<MedicalCardEntryFactory, EmergencyEntryFactory>();
 builder.Services.AddScoped<MedicalCardEntryFactory, VaccinationEntryFactory>();
+builder.Services.AddScoped<IEntryObserver, EmergencyAlertObserver>();
+builder.Services.AddScoped<IEntryObserver, VaccinationReminderObserver>();
+builder.Services.AddScoped<IEntryObserver, AuditLogObserver>();
 builder.Services.AddScoped<IEntryService, EntryService>();
 
 var key = builder.Configuration["Jwt:Key"];
