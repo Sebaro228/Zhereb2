@@ -1,5 +1,6 @@
 ﻿using AutoMapper;
 using BLL.DTOs;
+using BLL.Factories;
 using BLL.Interfaces;
 using DLL.Documents;
 using DLL.Interfaces;
@@ -8,12 +9,41 @@ using Zhereb2.Models.Enums;
 
 namespace BLL.Services
 {
-    public class EntryService(
-        IRepository<MedicalCardEntryDocument, MedicalCardEntry> repository,
-        IRepository<PetDocument, Pet> petRepository,
-        IRepository<VeterinarianDocument, Veterinarian> vetRepository,
-        IMapper mapper) : IEntryService
+    public class EntryService : IEntryService
     {
+        private readonly IRepository<MedicalCardEntryDocument, MedicalCardEntry> repository;
+        private readonly IRepository<PetDocument, Pet> petRepository;
+        private readonly IRepository<VeterinarianDocument, Veterinarian> vetRepository;
+        private readonly IMapper mapper;
+        private readonly IReadOnlyCollection<MedicalCardEntryFactory> factories;
+
+        public EntryService(
+            IRepository<MedicalCardEntryDocument, MedicalCardEntry> repository,
+            IRepository<PetDocument, Pet> petRepository,
+            IRepository<VeterinarianDocument, Veterinarian> vetRepository,
+            IMapper mapper)
+            : this(
+                repository,
+                petRepository,
+                vetRepository,
+                mapper,
+                [new ScheduledEntryFactory(), new EmergencyEntryFactory(), new VaccinationEntryFactory()])
+        {
+        }
+
+        public EntryService(
+            IRepository<MedicalCardEntryDocument, MedicalCardEntry> repository,
+            IRepository<PetDocument, Pet> petRepository,
+            IRepository<VeterinarianDocument, Veterinarian> vetRepository,
+            IMapper mapper,
+            IEnumerable<MedicalCardEntryFactory> factories)
+        {
+            this.repository = repository;
+            this.petRepository = petRepository;
+            this.vetRepository = vetRepository;
+            this.mapper = mapper;
+            this.factories = factories.ToList();
+        }
         public async Task<List<MedicalCardEntry>> GetAllEntriesAsync()
         {
             return await repository.GetAllAsync();
@@ -49,25 +79,22 @@ namespace BLL.Services
 
         public async Task<(bool success, string? error, MedicalCardEntry? entry)> CreateEntryAsync(CreateMedicalCardEntryDto entryDto)
         {
-            var entry = mapper.Map<MedicalCardEntry>(entryDto);
-            var vet = await vetRepository.GetByIdAsync(entry.VeterinarianId);
-            var pet = await petRepository.GetByIdAsync(entry.PetId);
+            var vet = await vetRepository.GetByIdAsync(entryDto.VeterinarianId);
+            var pet = await petRepository.GetByIdAsync(entryDto.PetId);
 
-            if (pet == null || vet == null ||
-                TimeOnly.FromDateTime(entry.AppointmentTime) <= vet.StartDutyTime ||
-                TimeOnly.FromDateTime(entry.AppointmentTime) >= vet.EndDutyTime)
+            MedicalCardEntryFactory factory = pet?.Emergency == true
+                ? factories.OfType<EmergencyEntryFactory>().FirstOrDefault() ?? new EmergencyEntryFactory()
+                : entryDto.IsVaccination
+                    ? factories.OfType<VaccinationEntryFactory>().FirstOrDefault() ?? new VaccinationEntryFactory()
+                    : factories.OfType<ScheduledEntryFactory>().FirstOrDefault() ?? new ScheduledEntryFactory();
+
+            var (success, error, entry) = factory.Create(entryDto, pet, vet);
+            if (!success || entry == null)
             {
-                return (false, "Incorrect input or veterinarian isn't working", null);
+                return (false, error, null);
             }
 
-            if (!pet.Emergency && vet.Appointments.Any(a =>
-                    entry.AppointmentTime >= a.AppointmentTime &&
-                    entry.AppointmentTime <= a.AppointmentTime.AddMinutes(30)))
-            {
-                return (false, "The veterinarian is busy at the moment", null);
-            }
-
-            vet.Appointments.Add(entry);
+            vet!.Appointments.Add(entry);
             await vetRepository.UpdateAsync(vet, vet.Id);
             var created = await repository.CreateAsync(entry);
             return (true, null, created);

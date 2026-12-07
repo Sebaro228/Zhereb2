@@ -5,5 +5,6 @@ namespace BLL.DTOs
         public DateTime AppointmentTime { get; set; }
         public string PetId { get; set; } = "";
         public string VeterinarianId { get; set; } = "";
+        public bool IsVaccination { get; set; }
     }
 }

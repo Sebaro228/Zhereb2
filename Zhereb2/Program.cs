@@ -1,4 +1,5 @@
  using AspNetCore.Identity.MongoDbCore.Models;
+using BLL.Factories;
 using BLL.Interfaces;
 using BLL.Mappers;
 using BLL.Services;
@@ -62,6 +63,9 @@ builder.Services.AddScoped<IRepository<VeterinarianDocument, Veterinarian>, VetR
 builder.Services.AddScoped<IRepository<MedicalCardEntryDocument, MedicalCardEntry>, EntryRepository>();
 builder.Services.AddScoped<IPetService, PetService>();
 builder.Services.AddScoped<IVetService, VetService>();
+builder.Services.AddScoped<MedicalCardEntryFactory, ScheduledEntryFactory>();
+builder.Services.AddScoped<MedicalCardEntryFactory, EmergencyEntryFactory>();
+builder.Services.AddScoped<MedicalCardEntryFactory, VaccinationEntryFactory>();
 builder.Services.AddScoped<IEntryService, EntryService>();
 
 var key = builder.Configuration["Jwt:Key"];
